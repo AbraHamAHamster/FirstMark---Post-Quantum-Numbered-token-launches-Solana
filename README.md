@@ -1,5 +1,7 @@
 # Firstmark
 
+https://firstmark.fun/
+
 Firstmark gives a pump.fun launch a place in a numbered Solana registry. Each ticker can appear once. The first coin registered gets **#00001**, the next gets **#00002**, and each record carries a post-quantum signature.
 
 **Project status** · The app builds locally. Tests have reached wallet approval with unsigned PumpPortal transactions. A funded mainnet launch and live storage setup still need verification.
