@@ -1,9 +1,7 @@
-<img width="1272" height="535" alt="image" src="https://github.com/user-attachments/assets/b5a85e95-801f-421c-a21c-b5aa1d9de37d" /># Firstmark
-
-<img width="1272" height="535" alt="image" src="https://github.com/user-attachments/assets/106a5692-3edc-439a-9802-edee488931ec" />
-
-
 https://firstmark.fun/
+
+
+<img width="1272" height="535" alt="image" src="https://github.com/user-attachments/assets/b5a85e95-801f-421c-a21c-b5aa1d9de37d" /># Firstmark
 
 Firstmark gives a pump.fun launch a place in a numbered Solana registry. Each ticker can appear once. The first coin registered gets **#00001**, the next gets **#00002**, and each record carries a post-quantum signature.
 
