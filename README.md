@@ -8,6 +8,8 @@ Firstmark gives a pump.fun launch a place in a numbered Solana registry. Each ti
 
 ## Source for firstmark.fun
 
+CA: 9XnaWS8rvrXodcvWmCcqmUUDq619kH8cy8pQvpNhWmw3
+
 The [website directory](website/) contains the TypeScript app deployed through Lovable. The original standalone Node app remains at the repository root. Use the links below for the hosted version.
 
 | Feature | Source |
