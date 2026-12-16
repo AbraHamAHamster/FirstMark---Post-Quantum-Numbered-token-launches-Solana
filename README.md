@@ -1,11 +1,39 @@
-https://firstmark.fun/
+# Firstmark
 
+[Website](https://firstmark.fun/) · [Deployed source](website/) · [Explore launches](https://firstmark.fun/explore)
 
-<img width="1272" height="535" alt="image" src="https://github.com/user-attachments/assets/b5a85e95-801f-421c-a21c-b5aa1d9de37d" /># Firstmark
+<img width="1272" height="535" alt="image" src="https://github.com/user-attachments/assets/b5a85e95-801f-421c-a21c-b5aa1d9de37d" />
 
 Firstmark gives a pump.fun launch a place in a numbered Solana registry. Each ticker can appear once. The first coin registered gets **#00001**, the next gets **#00002**, and each record carries a post-quantum signature.
 
-**Project status** · The app builds locally. Tests have reached wallet approval with unsigned PumpPortal transactions. A funded mainnet launch and live storage setup still need verification.
+## Source for firstmark.fun
+
+The [website directory](website/) contains the TypeScript app deployed through Lovable. The original standalone Node app remains at the repository root. Use the links below for the hosted version.
+
+| Feature | Source |
+| --- | --- |
+| Home, launch, Explore and token pages | [Routes](website/src/routes/) |
+| Confirmation and registration | [Registry server](website/src/lib/registry.server.ts) |
+| Signed bytes and wallet checks | [Record](website/src/lib/record.ts) and [transaction](website/src/lib/transaction.ts) |
+| Database | [Schema](website/drizzle/schema.ts) and [migrations](website/drizzle/migrations/) |
+| Regression tests | [Tests](website/src/test/) |
+
+Run these commands from the repository root with Node 24 and Bun installed.
+
+```sh
+cd website
+bun install --frozen-lockfile
+npm test
+npm run build
+```
+
+The build and tests run without production credentials. Live features depend on hosted services. Use an isolated backend for development. Keep server credentials and the signing seed out of Git. Lovable serves the model and share image through the asset pointers in [src/assets](website/src/assets/).
+
+### Checking the deployed version
+
+Run `sh scripts/check-website.sh` from the repository root with Git and curl installed. It compares the tracked website tree to the saved snapshot and checks the revision reported by the homepage, Launch and Explore. A missing marker also fails the check.
+
+This is a one-way source snapshot. Editing GitHub does not deploy the site. After publishing through Lovable, compare its deployed commit with [the saved revision](docs/website-revision), refresh the application files, and review additions and removals. Exclude environment files, private workspace notes and the internal roadmap. Test and build, stage the reviewed source, then record its Lovable commit in `docs/website-revision` and run `git rev-parse "$(git write-tree):website" > docs/website-tree`. Commit both markers with the source and rerun the check.
 
 ## What makes a number official?
 
@@ -15,7 +43,7 @@ Registration order decides the number. If two coins land in the same block, the 
 
 On the coin page, **Verify signature** checks the record against the registry key. Changing even the number invalidates the signature. Solana still uses its normal wallet signatures to authorize transactions.
 
-## Run a local preview
+## Original standalone app · local preview
 
 With Node.js 24 and npm installed, run these commands from the repository root.
 
@@ -27,7 +55,7 @@ npm start
 
 Open [the local site](http://127.0.0.1:3000). Drag the sculpture to inspect it, then open **Launch** and try a name, ticker and image. The preview works without credentials. Submitting a launch requires the [server configuration](docs/operations.md).
 
-## Explore the project
+## Standalone app source
 
 | Start here | What happens there |
 | --- | --- |
