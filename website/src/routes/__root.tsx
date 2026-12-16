@@ -83,9 +83,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Firstmark" },
-      { name: "description", content: "Numbered pump.fun launches with post-quantum signed records." },
+      {
+        name: "description",
+        content: "Numbered pump.fun launches with post-quantum signed records.",
+      },
       { property: "og:title", content: "Firstmark" },
-      { property: "og:description", content: "Numbered pump.fun launches with post-quantum signed records." },
+      {
+        property: "og:description",
+        content: "Numbered pump.fun launches with post-quantum signed records.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -131,7 +137,7 @@ function RootComponent() {
           <small>
             SOLANA MAINNET &nbsp; / &nbsp; PUMP.FUN &nbsp; / &nbsp;{" "}
             <a
-              href="https://github.com/AbraHamAHamster/FirstMark---Quantum-Proof-Pump"
+              href="https://github.com/AbraHamAHamster/FirstMark---Post-Quantum-Numbered-token-launches-Solana"
               target="_blank"
               rel="noreferrer"
             >
@@ -166,7 +172,7 @@ function Header() {
         <div className="header-actions">
           <a
             className="github"
-            href="https://github.com/AbraHamAHamster/FirstMark---Quantum-Proof-Pump"
+            href="https://github.com/AbraHamAHamster/FirstMark---Post-Quantum-Numbered-token-launches-Solana"
             target="_blank"
             rel="noreferrer"
             aria-label="Firstmark on GitHub"
@@ -188,8 +194,19 @@ function Header() {
               <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.835L0 1.154h7.594l5.243 6.932 6.064-6.933Zm-1.29 19.49h2.039L6.487 3.24H4.3l13.31 17.403Z" />
             </svg>
           </a>
-          <button className="btn" onClick={toggle} title={address ? "Disconnect wallet" : "Connect wallet"}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <button
+            className="btn"
+            onClick={toggle}
+            title={address ? "Disconnect wallet" : "Connect wallet"}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
               <path d="M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8M21 12h-6v4h6z" />
             </svg>
             {address ? address.slice(0, 4) + "…" + address.slice(-4) : "Connect wallet"}

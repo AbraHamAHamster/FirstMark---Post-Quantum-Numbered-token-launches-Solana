@@ -1,20 +1,21 @@
-import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { z } from "zod";
-import { Search } from "lucide-react";
+import { RegistrySearch } from "@/components/RegistrySearch";
 import { meta } from "@/lib/meta";
 import { artworkUrl } from "@/lib/media";
 import { exploreQuery } from "@/lib/registry.queries";
-import { filterLaunches, sortLaunches, type Sort } from "@/lib/explore";
-
-const searchSchema = z.object({
-  q: z.string().max(64).optional(),
-  sort: z.enum(["newest", "oldest", "ticker"]).optional(),
-});
+import { formatSerial, pageSize, searchSchema, type ListOptions } from "@/lib/explore";
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (search) => searchSchema.parse(search),
-  loader: ({ context }) => context.queryClient.ensureQueryData(exploreQuery),
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => context.queryClient.ensureQueryData(exploreQuery(deps)),
   head: () =>
     meta(
       "Explore — every Firstmark launch",
@@ -50,16 +51,19 @@ function Failed({ reset }: ErrorComponentProps) {
 function Explore() {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const { data } = useSuspenseQuery(exploreQuery);
-  const { rows, online } = data;
+  const { data } = useSuspenseQuery(exploreQuery(search));
+  const { rows, online, total } = data;
+  const { q = "", sort = "newest", page = 1 } = search;
+  const pages = Math.ceil(total / pageSize);
 
-  const q = search.q ?? "";
-  const sort: Sort = search.sort ?? "newest";
-  const list = sortLaunches(filterLaunches(rows, q), sort);
-  const shown = q ? `${list.length} of ${rows.length}` : `${rows.length}`;
-
-  const setQ = (value: string) => navigate({ to: "/explore", search: (prev) => ({ ...prev, q: value }) });
-  const setSort = (value: Sort) => navigate({ to: "/explore", search: (prev) => ({ ...prev, sort: value }) });
+  function update(change: ListOptions) {
+    void navigate({
+      to: "/explore",
+      search: { ...search, ...change, page: undefined },
+      replace: true,
+      resetScroll: false,
+    });
+  }
 
   return (
     <main className="explore">
@@ -72,28 +76,26 @@ function Explore() {
           <h1>
             Explore<span>.</span>
           </h1>
-          <p>Every coin registered on Firstmark, in the order its number was assigned.</p>
+          <p>Find a launch by number, name, ticker, mint or creator.</p>
         </div>
-        <small className="count">
-          {shown} {shown.endsWith("1") ? "launch" : "launches"}
-        </small>
+        {online && (rows.length > 0 || page === 1) && (
+          <small className="count" aria-live="polite">
+            {total} {q ? (total === 1 ? "match" : "matches") : total === 1 ? "launch" : "launches"}
+          </small>
+        )}
       </div>
 
       <div className="row controls">
-        <label className="search">
-          <Search size={16} />
-          <input
-            aria-label="Search launches"
-            placeholder="Name, ticker or mint"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </label>
+        <RegistrySearch
+          label="Search launches"
+          value={q}
+          onSearch={(value) => update({ q: value || undefined })}
+        />
         <select
           className="select"
           aria-label="Sort launches"
           value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
+          onChange={(e) => update({ sort: e.target.value as ListOptions["sort"] })}
         >
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
@@ -101,15 +103,15 @@ function Explore() {
         </select>
       </div>
 
-      {list.length > 0 && (
+      {rows.length > 0 && (
         <div className="grid">
-          {list.map((r) => (
+          {rows.map((r) => (
             <Link className="card" key={r.mint} to="/token/$mint" params={{ mint: r.mint }}>
               <div className="art">
                 <img src={artworkUrl(r.image_uri)} alt="" loading="lazy" />
               </div>
               <div>
-                <code>#{String(r.serial).padStart(5, "0")}</code>
+                <code>{formatSerial(r.serial)}</code>
                 <b>
                   {r.name} · {r.symbol}
                 </b>
@@ -122,13 +124,41 @@ function Explore() {
         </div>
       )}
 
-      {!list.length && (
+      {online && rows.length > 0 && pages > 1 && (
+        <nav className="pagination" aria-label="Launch pages">
+          {page > 1 ? (
+            <Link to="/explore" search={{ ...search, page: page - 1 }}>
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <small>
+            {page} / {pages}
+          </small>
+          {page < pages ? (
+            <Link to="/explore" search={{ ...search, page: page + 1 }}>
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
+
+      {!rows.length && (
         <div className="empty">
-          {!online
-            ? "The registry is offline. You can still preview a coin."
-            : rows.length
-              ? "No matching coins in the latest 500 records."
-              : "The first confirmed registration will take #00001."}
+          {!online ? (
+            "The registry is offline. You can still preview a coin."
+          ) : page > 1 ? (
+            <Link to="/explore" search={{ ...search, page: undefined }}>
+              Return to the first page
+            </Link>
+          ) : q ? (
+            "No matching coins."
+          ) : (
+            "The first confirmed registration will take #00001."
+          )}
         </div>
       )}
     </main>

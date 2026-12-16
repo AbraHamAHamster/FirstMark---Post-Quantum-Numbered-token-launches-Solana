@@ -1,23 +1,50 @@
 import type React from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { exploreQuery } from "@/lib/registry.queries";
+import { formatSerial } from "@/lib/explore";
 import { ImagePlus, ArrowUpRight } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { meta } from "@/lib/meta";
 import { useWallet, provider } from "@/components/wallet";
 import { uploadMetadata, buildCreateTx, saveLaunch } from "@/lib/registry.functions";
-import { solana, approve } from "@/lib/transaction";
 
 type Pending = { signature: string; mint: string };
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const Route = createFileRoute("/launch")({
   head: () =>
-    meta(
-      "Launch a coin · Firstmark",
-      "Create a numbered coin on Solana mainnet through pump.fun.",
-    ),
+    meta("Launch a coin · Firstmark", "Create a numbered coin on Solana mainnet through pump.fun."),
   component: Launch,
 });
+// Only look up completed records. A free-looking ticker may still be held.
+function TickerHint({ symbol }: { symbol: string }) {
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(symbol), 450);
+    return () => clearTimeout(timer);
+  }, [symbol]);
+  const { data } = useQuery({
+    ...exploreQuery({ q: "$" + symbol }),
+    enabled: settled === symbol && /^[A-Z0-9]{1,10}$/.test(symbol),
+  });
+  const match = data?.rows[0];
+  const taken = match && match.symbol === symbol;
+  return (
+    <p className="ticker-hint" id="ticker-hint" aria-live="polite">
+      {taken && (
+        <>
+          {symbol} is registered as{" "}
+          <Link to="/token/$mint" params={{ mint: match.mint }}>
+            {formatSerial(match.serial)}
+          </Link>
+          . Choose another ticker.
+        </>
+      )}
+    </p>
+  );
+}
+
 function Launch() {
   const { address, toggle } = useWallet(),
     go = useNavigate(),
@@ -35,7 +62,9 @@ function Launch() {
   useEffect(() => {
     try {
       P(JSON.parse(localStorage.getItem("firstmark-pending") ?? "null"));
-    } catch {}
+    } catch {
+      // Storage may be disabled in this browser.
+    }
   }, []);
   useEffect(
     () => () => {
@@ -51,9 +80,7 @@ function Launch() {
       localStorage.removeItem("firstmark-pending");
       await go({ to: "/token/$mint", params: { mint: data.mint } });
     } catch {
-      say(
-        "Registration pending. Check Solscan and retry confirmation without signing again.",
-      );
+      say("Registration pending. Check Solscan and retry confirmation without signing again.");
     } finally {
       lock(false);
     }
@@ -74,6 +101,7 @@ function Launch() {
     lock(true);
     try {
       say("Uploading image…");
+      const { solana, approve } = await import("@/lib/transaction");
       const { Keypair } = await solana(),
         kp = Keypair.generate(),
         mint = kp.publicKey.toString(),
@@ -97,7 +125,9 @@ function Launch() {
       P(data);
       try {
         localStorage.setItem("firstmark-pending", JSON.stringify(data));
-      } catch {}
+      } catch {
+        // The pending receipt is still available in memory.
+      }
       await confirm(data);
     } catch (err: any) {
       say(
@@ -121,18 +151,10 @@ function Launch() {
           <div className="panel">
             <h3>Transaction submitted</h3>
             <p>{pending.mint}</p>
-            <a
-              href={"https://solscan.io/tx/" + pending.signature}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={"https://solscan.io/tx/" + pending.signature} target="_blank" rel="noreferrer">
               Check transaction ↗
             </a>
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => void confirm(pending)}
-            >
+            <button className="btn" disabled={busy} onClick={() => void confirm(pending)}>
               Retry confirmation
             </button>
             <button
@@ -155,7 +177,9 @@ function Launch() {
                   <input
                     name="name"
                     onInvalid={(e) =>
-                      (e.target as HTMLInputElement).setCustomValidity("Choose a name for this coin.")
+                      (e.target as HTMLInputElement).setCustomValidity(
+                        "Choose a name for this coin.",
+                      )
                     }
                     onInput={(e) => (e.target as HTMLInputElement).setCustomValidity("")}
                     required
@@ -168,6 +192,7 @@ function Launch() {
                   Ticker
                   <input
                     name="symbol"
+                    aria-describedby="ticker-hint"
                     onInvalid={(e) =>
                       (e.target as HTMLInputElement).setCustomValidity(
                         "Use 1 to 10 letters or numbers for the ticker.",
@@ -182,6 +207,7 @@ function Launch() {
                   />
                 </label>
               </div>
+              <TickerHint symbol={symbol} />
               <label>
                 Description
                 <textarea
@@ -198,7 +224,9 @@ function Launch() {
                   type="file"
                   name="image"
                   onInvalid={(e) =>
-                    (e.target as HTMLInputElement).setCustomValidity("Select an image for the coin.")
+                    (e.target as HTMLInputElement).setCustomValidity(
+                      "Select an image for the coin.",
+                    )
                   }
                   onInput={(e) => (e.target as HTMLInputElement).setCustomValidity("")}
                   required
@@ -234,15 +262,15 @@ function Launch() {
               </label>
               {Number(buy) > 0 && (
                 <p className="note">
-                  The requested slippage is 10%. The routed buy instruction may
-                  allow up to {Math.ceil(Number(buy) * 1.22e9) / 1e9} SOL before
-                  network fees and rent. Check the wallet simulation.
+                  The requested slippage is 10%. The routed buy instruction may allow up to{" "}
+                  {Math.ceil(Number(buy) * 1.22e9) / 1e9} SOL before network fees and rent. Check
+                  the wallet simulation.
                 </p>
               )}
               <p className="note">
-                Firstmark publishes the artwork and coin details on IPFS before
-                you sign. Your ticker stays reserved for 10 minutes. Check the
-                fees in your wallet before spending real SOL on mainnet.
+                Firstmark publishes the artwork and coin details on IPFS before you sign. Your
+                ticker stays reserved for 10 minutes. Check the fees in your wallet before spending
+                real SOL on mainnet.
               </p>
               {address ? (
                 <button className="btn">
@@ -261,16 +289,10 @@ function Launch() {
       <aside className="panel">
         <small>Launch summary</small>
         <div className="art">
-          {img ? (
-            <img src={img} alt="Selected artwork" />
-          ) : (
-            <ImagePlus size={44} strokeWidth={1} />
-          )}
+          {img ? <img src={img} alt="Selected artwork" /> : <ImagePlus size={44} strokeWidth={1} />}
         </div>
         {(name.trim() || symbol) && (
-          <h3>
-            {[name.trim(), symbol && "$" + symbol].filter(Boolean).join(" · ")}
-          </h3>
+          <h3>{[name.trim(), symbol && "$" + symbol].filter(Boolean).join(" · ")}</h3>
         )}
         {desc.trim() && <p>{desc}</p>}
         {[

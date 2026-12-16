@@ -1,48 +1,84 @@
-import { describe, expect, it } from "vitest";
-import { filterLaunches, sortLaunches, type ExploreRow } from "@/lib/explore";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatSerial, homeSize, pageSize, searchFilter, searchSchema } from "@/lib/explore";
+import { listLaunches } from "@/lib/registry.server";
 
-const row = (serial: number, name: string, symbol: string, mint: string, creator: string): ExploreRow => ({
-  serial,
-  name,
-  symbol,
-  mint,
-  creator,
-  image_uri: "https://ipfs.io/ipfs/art",
-  created_at: `2026-0${serial}-02T08:00:00Z`,
+describe("registry search", () => {
+  it("round-trips a displayed number and avoids partial serial matches", () => {
+    expect(formatSerial(1)).toBe("#00001");
+    expect(formatSerial(100001)).toBe("#100001");
+    for (const q of ["#1", " #00001 ", formatSerial(1)]) {
+      expect(searchFilter(q)).toEqual({ column: "serial", value: 1 });
+    }
+    expect(searchFilter("#00010")).toEqual({ column: "serial", value: 10 });
+  });
+
+  it("uses an exact uppercase ticker for a dollar prefix", () => {
+    expect(searchFilter("$test")).toEqual({ column: "symbol", value: "TEST" });
+  });
+
+  it("matches all four text columns and quotes punctuation as data", () => {
+    expect(searchFilter("  ")).toBeUndefined();
+    const value = 'a,b.)"';
+    expect(searchFilter(value)).toEqual({
+      or: ["name", "symbol", "mint", "creator"]
+        .map((column) => column + ".ilike." + JSON.stringify("%" + value + "%"))
+        .join(","),
+    });
+  });
+
+  it("recovers from invalid pagination and sort URLs", () => {
+    expect(searchSchema.parse({ page: -1, sort: "unknown" })).toEqual({});
+    expect(searchSchema.parse({ page: 22, sort: "oldest" })).toEqual({ page: 22, sort: "oldest" });
+  });
 });
 
-const rows = [
-  row(3, "Quantum Frog", "QFROG", "9xQvE8uBzPumpMint", "5zB1kCreator"),
-  row(1, "Alpha Coin", "ALPH", "3kLmOtherMint", "7pQ2Creator"),
-  row(2, "Beta Token", "BTOK", "8mNpThirdMint", "2wR8Creator"),
-];
-
-describe("explore list", () => {
-  it("keeps every launch when the search box is empty", () => {
-    expect(filterLaunches(rows, "")).toHaveLength(3);
-    expect(filterLaunches(rows, "   ")).toHaveLength(3);
+describe("registry reads", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it("matches ticker, mint prefix, creator and #serial, ignoring case", () => {
-    expect(filterLaunches(rows, "qfrog").map((r) => r.serial)).toEqual([3]);
-    expect(filterLaunches(rows, "3kl").map((r) => r.serial)).toEqual([1]);
-    expect(filterLaunches(rows, "2wr8").map((r) => r.serial)).toEqual([2]);
-    expect(filterLaunches(rows, "#2").map((r) => r.serial)).toEqual([2]);
-    expect(filterLaunches(rows, "nothing here")).toEqual([]);
+  function mockPage() {
+    vi.stubEnv("SUPABASE_URL", "https://registry.test");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test");
+    const fetchPage = vi.fn(
+      async (_url: RequestInfo | URL, _init?: RequestInit) =>
+        new Response("[]", {
+          headers: { "content-range": "0-0/520", "content-type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchPage);
+    return fetchPage;
+  }
+
+  it("reads beyond 500, orders by ticker and serial, and counts the full result", async () => {
+    const fetchPage = mockPage();
+    const result = await listLaunches({ sort: "ticker", page: 22 });
+    const url = new URL(String(fetchPage.mock.calls[0]?.[0]));
+    expect(result.online).toBe(true);
+    expect(result.total).toBe(520);
+    expect(url.searchParams.get("order")).toBe("symbol.asc,serial.asc");
+    expect(url.searchParams.get("offset")).toBe(String(21 * pageSize));
+    expect(url.searchParams.get("limit")).toBe(String(pageSize));
   });
 
-  it("sorts newest first by default and oldest first on request", () => {
-    expect(sortLaunches(rows, "newest").map((r) => r.serial)).toEqual([3, 2, 1]);
-    expect(sortLaunches(rows, "oldest").map((r) => r.serial)).toEqual([1, 2, 3]);
+  it("filters on the server before limiting the compact list", async () => {
+    const fetchPage = mockPage();
+    await listLaunches({ compact: true, q: "#00001" });
+    const url = new URL(String(fetchPage.mock.calls[0]?.[0]));
+    expect(url.searchParams.get("serial")).toBe("eq.1");
+    expect(url.searchParams.get("order")).toBe("serial.desc");
+    expect(url.searchParams.get("limit")).toBe(String(homeSize));
+    expect(url.searchParams.get("select")).not.toContain("proof");
   });
 
-  it("sorts by ticker A-Z", () => {
-    expect(sortLaunches(rows, "ticker").map((r) => r.symbol)).toEqual(["ALPH", "BTOK", "QFROG"]);
-  });
-
-  it("never mutates the rows it is given", () => {
-    const before = rows.map((r) => r.serial);
-    sortLaunches(rows, "oldest");
-    expect(rows.map((r) => r.serial)).toEqual(before);
+  it("matches an existing ticker with a read-only, public lookup", async () => {
+    const fetchPage = mockPage();
+    await listLaunches({ q: "$test", sort: "oldest" });
+    const [url, init] = fetchPage.mock.calls[0]!;
+    expect(new URL(String(url)).pathname).toBe("/rest/v1/launches");
+    expect(new URL(String(url)).searchParams.get("symbol")).toBe("eq.TEST");
+    expect(new URL(String(url)).searchParams.get("order")).toBe("serial.asc");
+    expect(init?.method).toBe("GET");
   });
 });
